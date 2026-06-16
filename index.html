@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel Peeker</title>
+    
+    <!-- Meta tag per PWA -->
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- Manifesto PWA in linea -->
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Pixel%20Peeker%22,%22short_name%22:%22PixelPeeker%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%232c3e50%22,%22theme_color%22:%22%232c3e50%22,%22icons%22:[{%22src%22:%22data:image/svg+xml;utf8,<svg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'><rect%20width='512'%20height='512'%20fill='%232c3e50'/><rect%20x='128'%20y='128'%20width='256'%20height='256'%20fill='%23e74c3c'/><rect%20x='128'%20y='128'%20width='128'%20height='128'%20fill='%23e85a4a'/></svg>%22,%22sizes%22:%22512x512%22,%22type%22:%22image/svg+xml%22}]}">
+
+    <style>
+        :root {
+            --bg-color: #1a1a24;
+            --card-bg: #252538;
+            --text-color: #ffffff;
+            --accent-color: #4caf50;
+            --danger-color: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        /* Schermate */
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 450px;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { font-size: 2.5rem; margin-bottom: 5px; color: #00ffcc; text-shadow: 0 0 10px rgba(0,255,204,0.3); }
+        h2 { margin-bottom: 20px; font-weight: 400; opacity: 0.8; }
+
+        /* Controlli Difficoltà */
+        .difficulty-container {
+            margin-bottom: 25px;
+            background: var(--card-bg);
+            padding: 5px;
+            border-radius: 30px;
+            display: flex;
+        }
+
+        .diff-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            padding: 8px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+
+        .diff-btn.active {
+            background: #00ffcc;
+            color: #101014;
+        }
+
+        /* Menu Pulsanti */
+        .menu-btn {
+            width: 100%;
+            background: var(--card-bg);
+            color: var(--text-color);
+            border: 2px solid transparent;
+            padding: 15px 20px;
+            margin-bottom: 12px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .menu-btn:active {
+            transform: scale(0.98);
+            border-color: #00ffcc;
+        }
+
+        .menu-btn span.mode-desc {
+            font-size: 0.85rem;
+            opacity: 0.6;
+            font-weight: 400;
+        }
+
+        /* Interfaccia di Gioco */
+        .hud {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            padding: 0 10px;
+        }
+
+        .hud-item {
+            background: var(--card-bg);
+            padding: 6px 15px;
+            border-radius: 20px;
+        }
+
+        /* Griglia di Gioco */
+        .grid-container {
+            width: 100%;
+            aspect-ratio: 1/1;
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 12px;
+            display: grid;
+            gap: 6px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+
+        .pixel {
+            background-color: #ccc;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .pixel:active {
+            transform: scale(0.95);
+        }
+
+        /* Pulsanti d'azione generici */
+        .action-btn {
+            margin-top: 20px;
+            background: #00ffcc;
+            color: #101014;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Stile Vite */
+        .hearts { color: var(--danger-color); font-size: 1.2rem; }
+    </style>
+</head>
+<body>
+
+    <!-- SCHERMATA MENU PRINCIPALE -->
+    <div id="menu-screen" class="screen active">
+        <h1>Pixel Peeker</h1>
+        <h2>Find the Odd One</h2>
+
+        <div class="difficulty-container">
+            <button class="diff-btn active" onclick="setDifficulty('easy')">EASY</button>
+            <button class="diff-btn" onclick="setDifficulty('hard')">HARD</button>
+        </div>
+
+        <button class="menu-btn" onclick="startGame('classic')">
+            <span>Classic</span><span class="mode-desc">1 Vita • Lv. 100</span>
+        </button>
+        <button class="menu-btn" onclick="startGame('survival')">
+            <span>Survival</span><span class="mode-desc">3 Vite • Lv. 100</span>
+        </button>
+        <button class="menu-btn" onclick="startGame('daily')">
+            <span>Daily Challenge</span><span class="mode-desc">Sfida • Lv. 100</span>
+        </button>
+        <button class="menu-btn" onclick="startGame('findall')">
+            <span>Find All</span><span class="mode-desc">Multipli • Lv. 100</span>
+        </button>
+        <button class="menu-btn" onclick="startGame('practice')">
+            <span>Practice</span><span class="mode-desc">30s Allenamento</span>
+        </button>
+    </div>
+
+    <!-- SCHERMATA DI GIOCO -->
+    <div id="game-screen" class="screen">
+        <div class="hud">
+            <div class="hud-item" id="hud-mode">Classic</div>
+            <div class="hud-item" id="hud-level">Lv. 1</div>
+            <div class="hud-item" id="hud-extra">❤️ 1</div>
+        </div>
+
+        <div id="grid" class="grid-container"></div>
+
+        <button class="action-btn" style="background:#444; color:#fff;" onclick="backToMenu()">Menu Principale</button>
+    </div>
+
+    <!-- SCHERMATA GAME OVER / VITTORIA -->
+    <div id="gameover-screen" class="screen">
+        <h1 id="end-title">Game Over</h1>
+        <p id="end-message" style="margin: 20px 0; font-size: 1.2rem;"></p>
+        <button class="action-btn" onclick="backToMenu()">Riprova</button>
+    </div>
+
+    <script>
+        // Stato Globale del Gioco
+        let currentMode = 'classic';
+        let difficulty = 'easy';
+        let level = 1;
+        let lives = 1;
+        let score = 0;
+        let practiceTimer = null;
+        let timeLeft = 30;
+        
+        // Logica per i target multipli (Modalità Find All)
+        let targetCount = 1; 
+        let targetsFound = 0;
+
+        // Imposta la difficoltà grafica
+        function setDifficulty(diff) {
+            difficulty = diff;
+            document.querySelectorAll('.diff-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function changeScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function backToMenu() {
+            clearInterval(practiceTimer);
+            changeScreen('menu-screen');
+        }
+
+        // Avvio del Gioco
+        function startGame(mode) {
+            currentMode = mode;
+            level = 1;
+            targetsFound = 0;
+            clearInterval(practiceTimer);
+
+            // Setup regole modalità
+            if (mode === 'classic') {
+                lives = 1;
+            } else if (mode === 'survival' || mode === 'daily') {
+                lives = 3;
+            } else if (mode === 'findall') {
+                lives = 3;
+            } else if (mode === 'practice') {
+                lives = Infinity;
+                timeLeft = 30;
+                startPracticeTimer();
+            }
+
+            changeScreen('game-screen');
+            updateHud();
+            generateGrid();
+        }
+
+        function startPracticeTimer() {
+            practiceTimer = setInterval(() => {
+                timeLeft--;
+                updateHud();
+                if (timeLeft <= 0) {
+                    endGame(true, "Tempo Scaduto! Ottimo allenamento.");
+                }
+            }, 1000);
+        }
+
+        function updateHud() {
+            document.getElementById('hud-mode').innerText = currentMode.toUpperCase();
+            document.getElementById('hud-level').innerText = currentMode === 'practice' ? `Tempo: ${timeLeft}s` : `Lv. ${level}/100`;
+            
+            let extraLabel = document.getElementById('hud-extra');
+            if (currentMode === 'practice') {
+                extraLabel.innerText = `Punti: ${level - 1}`;
+            } else if (currentMode === 'findall') {
+                extraLabel.innerText = `Trovati: ${targetsFound}/${targetCount} | ❤️ ${lives}`;
+            } else {
+                extraLabel.innerText = lives === Infinity ? "❤️ ∞" : `❤️ ${lives}`;
+            }
+        }
+
+        // Generatore di colori e sfumature
+        function generateGrid() {
+            const gridContainer = document.getElementById('grid');
+            gridContainer.innerHTML = '';
+
+            // Calcolo dimensione griglia in base al livello (Minimo 2x2, Massimo 8x8)
+            let gridSize = 2 + Math.floor(level / 15);
+            gridSize = Math.min(gridSize, 8);
+            gridContainer.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            gridContainer.style.gridTemplateRows = `repeat(${gridSize}, 1fr)`;
+
+            const totalPixels = gridSize * gridSize;
+
+            // Generazione colore base randomico
+            const baseH = Math.floor(Math.random() * 360);
+            const baseS = 70 + Math.floor(Math.random() * 20);
+            const baseL = 40 + Math.floor(Math.random() * 20);
+            const baseColor = `hsl(${baseH}, ${baseS}%, ${baseL}%)`;
+
+            // Calcolo della variazione di colore (diventa più difficile a livelli alti)
+            let factor = difficulty === 'easy' ? 25 : 15;
+            let diffL = factor - (level * 0.18); 
+            diffL = Math.max(diffL, 1.5); // Limite di difficoltà visiva
+
+            const oddColor = `hsl(${baseH}, ${baseS}%, ${baseL + (Math.random() > 0.5 ? diffL : -diffL)}%)`;
+
+            // Gestione target singoli o multipli
+            targetCount = currentMode === 'findall' ? Math.min(Math.floor(gridSize / 1.5), totalPixels - 1) : 1;
+            if (targetCount < 1) targetCount = 1;
+            targetsFound = 0;
+
+            // Identici indici dei quadrati corretti
+            let targetIndices = new Set();
+            while (targetIndices.size < targetCount) {
+                targetIndices.add(Math.floor(Math.random() * totalPixels));
+            }
+
+            // Creazione elementi della griglia
+            for (let i = 0; i < totalPixels; i++) {
+                const pixel = document.createElement('div');
+                pixel.classList.add('pixel');
+                
+                if (targetIndices.has(i)) {
+                    pixel.style.backgroundColor = oddColor;
+                    pixel.dataset.target = "true";
+                } else {
+                    pixel.style.backgroundColor = baseColor;
+                    pixel.dataset.target = "false";
+                }
+
+                pixel.addEventListener('click', onPixelClick);
+                gridContainer.appendChild(pixel);
+            }
+            updateHud();
+        }
+
+        // Gestione Click del Giocatore
+        function onPixelClick(e) {
+            const clicked = e.target;
+            
+            if (clicked.dataset.target === "true") {
+                // Rimosso per non ricliccarlo
+                clicked.dataset.target = "false"; 
+                clicked.style.filter = "brightness(0.7)";
+                targetsFound++;
+                
+                if (targetsFound === targetCount) {
+                    // Livello Superato
+                    if (currentMode !== 'practice' && level >= 100) {
+                        endGame(true, "Congratulazioni! Hai completato tutti i 100 livelli!");
+                    } else {
+                        level++;
+                        generateGrid();
+                    }
+                } else {
+                    updateHud();
+                }
+            } else {
+                // Click Sbagliato
+                if (currentMode !== 'practice') {
+                    lives--;
+                    if (lives <= 0) {
+                        endGame(false, `Hai perso! Ti sei fermato al livello ${level}.`);
+                    } else {
+                        updateHud();
+                        // Breve feedback visivo di errore
+                        clicked.style.backgroundColor = "var(--danger-color)";
+                    }
+                }
+            }
+        }
+
+        function endGame(isVictory, message) {
+            clearInterval(practiceTimer);
+            document.getElementById('end-title').innerText = isVictory ? "Vittoria!" : "Game Over";
+            document.getElementById('end-message').innerText = message;
+            changeScreen('gameover-screen');
+        }
+
+        // Registrazione Service Worker in linea per funzionalità PWA Offline
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', e => self.skipWaiting());
+                self.addEventListener('fetch', f => f.respondWith(fetch(f.request).catch(() => new Response("Offline"))));
+            `;
+            const blob = new Blob([swCode], {type: 'application/javascript'});
+            navigator.serviceWorker.register(URL.createObjectURL(blob));
+        }
+    </script>
+</body>
+</html>
